@@ -32,7 +32,7 @@ Core logic lives in src/core/ as a dependency-free TypeScript module (grid state
 - [x] 1. Set up project: npm init, install typescript, vite, and a test runner; add tsconfig and a minimal index.html
 - [x] 2. Write core types and grid model (tiles, adjacency, path validation) with unit tests
 - [x] 3. Implement drift scheduler: timed/seeded re-tile of the grid with tests for determinism
-- [ ] 4. Implement word validation against a bundled word list with unit tests
+- [x] 4. Implement word validation against a bundled word list with unit tests
 - [ ] 5. Implement scoring and streak logic with unit tests
 - [ ] 6. Build the browser UI: canvas/DOM grid, drag-to-connect path, confirm/cancel, score HUD
 - [ ] 7. Wire the drift timer and freeze/reshuffle memory mode into the UI
