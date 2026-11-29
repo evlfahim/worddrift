@@ -1,0 +1,1 @@
+- 2026-11-30 01:38 Step 1 done: Project scaffolded: npm init with typescript, vite, tsx, @types/node; tsconfig (strict, bundler resolution); minimal index.html + src/main.ts + src/style.css; package.json scripts (dev/build/preview/test); node:test runner verified with a smoke test; production build passes (tsc --noEmit + vite build).
