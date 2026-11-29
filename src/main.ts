@@ -1,5 +1,5 @@
 import { Game } from './ui/game';
-import { dailyPuzzle, loadStats, saveStats, mergeGameResult } from './core';
+import { dailyPuzzle, loadStats, saveStats, mergeGameResult, loadLeaderboard, saveLeaderboard, addLeaderboardEntry, dateString } from './core';
 import type { Cell } from './core';
 
 const gridEl = document.getElementById('grid')!;
@@ -13,6 +13,12 @@ const driftBtn = document.getElementById('drift-btn')!;
 const driftTimerEl = document.getElementById('drift-timer')!;
 const statsEl = document.getElementById('stats-panel')!;
 const dailyEl = document.getElementById('daily-label')!;
+const leaderboardEl = document.getElementById('leaderboard')!;
+const gameoverEl = document.getElementById('gameover')!;
+const gameoverStatsEl = document.getElementById('gameover-stats')!;
+const gameoverWordsEl = document.getElementById('gameover-words')!;
+const endBtn = document.getElementById('end-btn')!;
+const playAgainBtn = document.getElementById('play-again-btn')!;
 
 const DRIFT_INTERVAL = 8000;
 const daily = dailyPuzzle();
@@ -22,6 +28,8 @@ let dragging = false;
 let driftRemaining = DRIFT_INTERVAL;
 let lastTick = performance.now();
 let cursor: Cell = { row: 0, col: 0 };
+let leaderboard = loadLeaderboard(typeof localStorage !== 'undefined' ? localStorage : null);
+let gameOver = false;
 
 function cellFromEvent(e: PointerEvent): Cell | null {
   const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
@@ -63,6 +71,14 @@ function renderWord(): void {
   wordEl.classList.toggle('empty', !w);
 }
 
+function renderLeaderboard(): void {
+  const entries = leaderboard;
+  const rows = entries.length
+    ? entries.map((e, i) => `<li><span>#${i + 1} <span class="lb-meta">${e.date}</span></span><span class="lb-score">${e.score}</span></li>`).join('')
+    : '<li class="empty">No finished games yet</li>';
+  leaderboardEl.innerHTML = `<h3>Leaderboard</h3><ol>${rows}</ol>`;
+}
+
 function renderStats(): void {
   statsEl.innerHTML = `<span>Best score <b>${stats.bestScore}</b></span><span>Best streak <b>${stats.bestStreak}</b></span><span>Games <b>${stats.gamesPlayed}</b></span><span>Words <b>${stats.totalWords}</b></span>`;
   dailyEl.textContent = `Daily puzzle · ${daily.date}`;
@@ -78,12 +94,13 @@ function setStatus(msg: string, kind: 'info' | 'good' | 'bad' = 'info'): void {
 }
 
 function render(): void {
-  renderGrid(); renderHud(); renderWord(); renderTimer(); renderStats();
+  renderGrid(); renderHud(); renderWord(); renderTimer(); renderStats(); renderLeaderboard();
   memoryBtn.classList.toggle('active', game.memoryMode);
   memoryBtn.textContent = game.memoryMode ? 'Memory: ON' : 'Memory: OFF';
 }
 
 function confirm(): void {
+  if (gameOver) return;
   if (game.path.length < 2) { setStatus('Drag or arrow-key through at least 2 tiles', 'info'); return; }
   const r = game.confirmPath();
   if (r.valid) {
@@ -95,12 +112,14 @@ function confirm(): void {
 }
 
 function cancel(): void {
+  if (gameOver) return;
   game.cancelPath();
   setStatus('Path cancelled', 'info');
   render();
 }
 
 function doDrift(): void {
+  if (gameOver) return;
   const kind = game.drift();
   driftRemaining = DRIFT_INTERVAL;
   cursor = { row: 0, col: 0 };
@@ -112,14 +131,53 @@ function tick(): void {
   const now = performance.now();
   const dt = now - lastTick;
   lastTick = now;
-  driftRemaining -= dt;
-  if (driftRemaining <= 0) doDrift();
-  else renderTimer();
+  if (!gameOver) {
+    driftRemaining -= dt;
+    if (driftRemaining <= 0) doDrift();
+    else renderTimer();
+  }
   window.setTimeout(tick, 100);
+}
+
+function endGame(): void {
+  if (gameOver) return;
+  gameOver = true;
+  game.cancelPath();
+  const snap = game.tracker.snapshot();
+  Object.assign(stats, mergeGameResult(stats, { score: snap.score, bestStreak: snap.bestStreak, totalWords: snap.totalWords }));
+  saveStats(typeof localStorage !== 'undefined' ? localStorage : null, stats);
+  leaderboard = addLeaderboardEntry(leaderboard, {
+    score: snap.score, bestStreak: snap.bestStreak, totalWords: snap.totalWords,
+    date: dateString(), dailyDate: daily.date,
+  });
+  saveLeaderboard(typeof localStorage !== 'undefined' ? localStorage : null, leaderboard);
+  gameoverStatsEl.innerHTML = `
+    <div class="gs"><b>${snap.score}</b><span>Score</span></div>
+    <div class="gs"><b>${snap.totalWords}</b><span>Words</span></div>
+    <div class="gs"><b>${snap.bestStreak}</b><span>Best streak</span></div>
+    <div class="gs"><b>${snap.bestWord ? snap.bestWord.toUpperCase() : '—'}</b><span>Best word</span></div>`;
+  const top = [...snap.history].sort((a, b) => b.points - a.points).slice(0, 5);
+  gameoverWordsEl.innerHTML = top.length
+    ? 'Top words: ' + top.map(h => `<b>${h.word.toUpperCase()}</b> +${h.points}`).join(' · ')
+    : 'No words found';
+  gameoverEl.classList.remove('hidden');
+  setStatus('Game over', 'info');
+  render();
+}
+
+function startNewGame(): void {
+  game.reset();
+  gameOver = false;
+  driftRemaining = DRIFT_INTERVAL;
+  cursor = { row: 0, col: 0 };
+  gameoverEl.classList.add('hidden');
+  setStatus('New game started', 'info');
+  render();
 }
 
 // ---- Pointer (mouse + touch) ----
 gridEl.addEventListener('pointerdown', (e) => {
+  if (gameOver) return;
   const cell = cellFromEvent(e as PointerEvent);
   if (!cell) return;
   dragging = true;
@@ -177,6 +235,10 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (gameOver) {
+    if (key === 'Enter' || key === ' ') { e.preventDefault(); startNewGame(); }
+    return;
+  }
   if (key === 'Enter' || key === ' ') {
     e.preventDefault();
     if (game.path.length === 0) {
@@ -201,15 +263,15 @@ document.addEventListener('keydown', (e) => {
 
 cancelBtn.addEventListener('click', cancel);
 restartBtn.addEventListener('click', () => {
-  const snap = game.tracker.snapshot();
-  Object.assign(stats, mergeGameResult(stats, { score: snap.score, bestStreak: snap.bestStreak, totalWords: snap.totalWords }));
-  saveStats(typeof localStorage !== 'undefined' ? localStorage : null, stats);
-  game.reset();
-  driftRemaining = DRIFT_INTERVAL;
-  cursor = { row: 0, col: 0 };
-  setStatus('New game started', 'info');
-  render();
+  if (!gameOver) {
+    const snap = game.tracker.snapshot();
+    Object.assign(stats, mergeGameResult(stats, { score: snap.score, bestStreak: snap.bestStreak, totalWords: snap.totalWords }));
+    saveStats(typeof localStorage !== 'undefined' ? localStorage : null, stats);
+  }
+  startNewGame();
 });
+endBtn.addEventListener('click', endGame);
+playAgainBtn.addEventListener('click', startNewGame);
 memoryBtn.addEventListener('click', () => {
   game.memoryMode = !game.memoryMode;
   setStatus(game.memoryMode ? 'Memory mode ON — grid reshuffles after each word' : 'Memory mode OFF', 'info');

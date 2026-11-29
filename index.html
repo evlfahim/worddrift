@@ -24,7 +24,17 @@
           <button id="cancel-btn" type="button">Cancel</button>
           <button id="memory-btn" type="button">Memory: OFF</button>
           <button id="drift-btn" type="button">Drift now</button>
+          <button id="end-btn" type="button">End game</button>
           <button id="restart-btn" type="button">Restart</button>
+        </div>
+        <div id="leaderboard" class="leaderboard" aria-label="Leaderboard"></div>
+        <div id="gameover" class="gameover hidden" role="dialog" aria-modal="true" aria-label="Game over">
+          <div class="gameover-card">
+            <h2>Game over</h2>
+            <div id="gameover-stats" class="gameover-stats"></div>
+            <div id="gameover-words" class="gameover-words"></div>
+            <button id="play-again-btn" type="button">Play again</button>
+          </div>
         </div>
       </main>
       <footer>

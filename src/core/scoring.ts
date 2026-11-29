@@ -53,6 +53,7 @@ export class ScoreTracker {
   wordsFound = new Set<string>();
   totalWords = 0;
   misses = 0;
+  history: { word: string; points: number }[] = [];
 
   constructor(private opts: ScoringOptions = {}) {}
 
@@ -75,6 +76,7 @@ export class ScoreTracker {
     this.score += r.points;
     this.wordsFound.add(w);
     this.totalWords++;
+    this.history.push({ word: w, points: r.points });
     if (r.points > this.bestWordPoints) {
       this.bestWordPoints = r.points;
       this.bestWord = w;
@@ -85,7 +87,7 @@ export class ScoreTracker {
   reset(): void {
     this.score = 0; this.streak = 0; this.bestStreak = 0;
     this.bestWord = ''; this.bestWordPoints = 0;
-    this.wordsFound = new Set(); this.totalWords = 0; this.misses = 0;
+    this.wordsFound = new Set(); this.totalWords = 0; this.misses = 0; this.history = [];
   }
 
   snapshot() {
@@ -94,6 +96,7 @@ export class ScoreTracker {
       bestWord: this.bestWord, bestWordPoints: this.bestWordPoints,
       totalWords: this.totalWords, misses: this.misses,
       wordsFound: [...this.wordsFound],
+      history: [...this.history],
     };
   }
 }

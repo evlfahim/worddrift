@@ -38,6 +38,6 @@ Core logic lives in src/core/ as a dependency-free TypeScript module (grid state
 - [x] 7. Wire the drift timer and freeze/reshuffle memory mode into the UI
 - [x] 8. Add daily seed-based puzzle generation and localStorage persistence
 - [x] 9. Add keyboard and touch input handling and responsive layout
-- [ ] 10. Add a simple leaderboard/stats panel and game-over/restart flow
+- [x] 10. Add a simple leaderboard/stats panel and game-over/restart flow
 - [ ] 11. Run full test suite and a production build; fix failures
 - [ ] 12. Write README: how to run locally, how to build, how to use the core as a plugin

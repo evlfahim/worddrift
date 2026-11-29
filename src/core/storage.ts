@@ -48,3 +48,34 @@ export function mergeGameResult(stats: PersistedStats, result: { score: number; 
     gamesPlayed: stats.gamesPlayed + 1,
   };
 }
+
+export interface LeaderboardEntry {
+  score: number;
+  bestStreak: number;
+  totalWords: number;
+  date: string;
+  dailyDate: string | null;
+}
+
+export const LEADERBOARD_KEY = 'worddrift.leaderboard.v1';
+
+export function loadLeaderboard(storage: StorageLike | null | undefined): LeaderboardEntry[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(LEADERBOARD_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(e => e && typeof e.score === 'number') : [];
+  } catch { return []; }
+}
+
+export function saveLeaderboard(storage: StorageLike | null | undefined, entries: LeaderboardEntry[]): void {
+  if (!storage) return;
+  try { storage.setItem(LEADERBOARD_KEY, JSON.stringify(entries)); } catch { /* ignore */ }
+}
+
+/** Add an entry, keep top N by score, return updated list. */
+export function addLeaderboardEntry(entries: LeaderboardEntry[], entry: LeaderboardEntry, max = 5): LeaderboardEntry[] {
+  const next = [...entries, entry].sort((a, b) => b.score - a.score).slice(0, max);
+  return next;
+}

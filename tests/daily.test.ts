@@ -47,3 +47,30 @@ test('loadStats handles corrupt data', () => {
   const storage = { getItem: () => 'not json', setItem: () => {} };
   assert.deepEqual(loadStats(storage), EMPTY_STATS);
 });
+
+test('leaderboard add/sort/cap', async () => {
+  const { loadLeaderboard, saveLeaderboard, addLeaderboardEntry } = await import('../src/core/storage');
+  const mem: Record<string,string> = {};
+  const storage = { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; } };
+  let lb = loadLeaderboard(storage);
+  assert.deepEqual(lb, []);
+  lb = addLeaderboardEntry(lb, { score: 10, bestStreak: 1, totalWords: 1, date: '2026-11-30', dailyDate: '2026-11-30' });
+  lb = addLeaderboardEntry(lb, { score: 50, bestStreak: 2, totalWords: 2, date: '2026-11-30', dailyDate: '2026-11-30' });
+  lb = addLeaderboardEntry(lb, { score: 30, bestStreak: 1, totalWords: 1, date: '2026-11-30', dailyDate: '2026-11-30' });
+  saveLeaderboard(storage, lb);
+  const loaded = loadLeaderboard(storage);
+  assert.equal(loaded.length, 3);
+  assert.equal(loaded[0].score, 50);
+  assert.equal(loaded[1].score, 30);
+  assert.equal(loaded[2].score, 10);
+});
+
+test('tracker history records valid words', async () => {
+  const { ScoreTracker } = await import('../src/core/scoring');
+  const t = new ScoreTracker();
+  t.submit('cat');
+  t.submit('dog');
+  const snap = t.snapshot();
+  assert.equal(snap.history.length, 2);
+  assert.equal(snap.history[0].word, 'cat');
+});
