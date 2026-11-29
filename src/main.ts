@@ -21,6 +21,7 @@ const stats = loadStats(typeof localStorage !== 'undefined' ? localStorage : nul
 let dragging = false;
 let driftRemaining = DRIFT_INTERVAL;
 let lastTick = performance.now();
+let cursor: Cell = { row: 0, col: 0 };
 
 function cellFromEvent(e: PointerEvent): Cell | null {
   const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
@@ -40,7 +41,9 @@ function renderGrid(): void {
     btn.dataset.col = String(tile.col);
     btn.textContent = tile.letter;
     btn.setAttribute('role', 'gridcell');
+    btn.setAttribute('aria-label', `Row ${tile.row + 1} column ${tile.col + 1} letter ${tile.letter}`);
     if (inPath.has(`${tile.row},${tile.col}`)) btn.classList.add('in-path');
+    if (cursor.row === tile.row && cursor.col === tile.col) btn.classList.add('cursor');
     gridEl.appendChild(btn);
   }
 }
@@ -81,7 +84,7 @@ function render(): void {
 }
 
 function confirm(): void {
-  if (game.path.length < 2) { setStatus('Drag through at least 2 tiles', 'info'); return; }
+  if (game.path.length < 2) { setStatus('Drag or arrow-key through at least 2 tiles', 'info'); return; }
   const r = game.confirmPath();
   if (r.valid) {
     setStatus(`+${r.points}  ${r.word.toUpperCase()}${r.drifted ? '  (grid reshuffled)' : ''}`, 'good');
@@ -100,6 +103,7 @@ function cancel(): void {
 function doDrift(): void {
   const kind = game.drift();
   driftRemaining = DRIFT_INTERVAL;
+  cursor = { row: 0, col: 0 };
   setStatus(`Grid ${kind}!`, 'info');
   render();
 }
@@ -114,10 +118,12 @@ function tick(): void {
   window.setTimeout(tick, 100);
 }
 
+// ---- Pointer (mouse + touch) ----
 gridEl.addEventListener('pointerdown', (e) => {
   const cell = cellFromEvent(e as PointerEvent);
   if (!cell) return;
   dragging = true;
+  cursor = { ...cell };
   gridEl.setPointerCapture?.((e as PointerEvent).pointerId);
   game.startPath(cell);
   render();
@@ -126,6 +132,7 @@ gridEl.addEventListener('pointermove', (e) => {
   if (!dragging) return;
   const cell = cellFromEvent(e as PointerEvent);
   if (!cell) return;
+  cursor = { ...cell };
   game.extendPath(cell);
   render();
 });
@@ -139,6 +146,59 @@ gridEl.addEventListener('pointercancel', () => {
   cancel();
 });
 
+// ---- Keyboard ----
+function moveCursor(dr: number, dc: number): void {
+  const r = game.grid.rows, c = game.grid.cols;
+  cursor = {
+    row: Math.min(r - 1, Math.max(0, cursor.row + dr)),
+    col: Math.min(c - 1, Math.max(0, cursor.col + dc)),
+  };
+}
+
+document.addEventListener('keydown', (e) => {
+  const key = e.key;
+  const arrows: Record<string, [number, number]> = {
+    ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
+  };
+  if (arrows[key]) {
+    e.preventDefault();
+    const [dr, dc] = arrows[key];
+    if (game.path.length === 0) {
+      moveCursor(dr, dc);
+      render();
+    } else {
+      const last = game.path[game.path.length - 1];
+      const nr = last.row + dr, nc = last.col + dc;
+      if (nr >= 0 && nr < game.grid.rows && nc >= 0 && nc < game.grid.cols) {
+        cursor = { row: nr, col: nc };
+        game.extendPath(cursor);
+        render();
+      }
+    }
+    return;
+  }
+  if (key === 'Enter' || key === ' ') {
+    e.preventDefault();
+    if (game.path.length === 0) {
+      game.startPath(cursor);
+      render();
+    } else {
+      confirm();
+    }
+    return;
+  }
+  if (key === 'Backspace' || key === 'Delete') {
+    e.preventDefault();
+    if (game.path.length > 0) {
+      game.path.pop();
+      cursor = game.path.length > 0 ? { ...game.path[game.path.length - 1] } : { ...cursor };
+      render();
+    }
+    return;
+  }
+  if (key === 'Escape') cancel();
+});
+
 cancelBtn.addEventListener('click', cancel);
 restartBtn.addEventListener('click', () => {
   const snap = game.tracker.snapshot();
@@ -146,6 +206,7 @@ restartBtn.addEventListener('click', () => {
   saveStats(typeof localStorage !== 'undefined' ? localStorage : null, stats);
   game.reset();
   driftRemaining = DRIFT_INTERVAL;
+  cursor = { row: 0, col: 0 };
   setStatus('New game started', 'info');
   render();
 });
@@ -159,12 +220,7 @@ driftBtn.addEventListener('click', () => {
   doDrift();
 });
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') cancel();
-  if (e.key === 'Enter') confirm();
-});
-
 render();
-setStatus('Drag through adjacent tiles to form a word', 'info');
+setStatus('Drag, or use arrow keys + Enter, to form a word', 'info');
 lastTick = performance.now();
 window.setTimeout(tick, 100);
