@@ -1,8 +1,8 @@
 import {
   createGrid, validatePath, pathLetters,
-  ScoreTracker, mulberry32,
+  ScoreTracker, mulberry32, createScheduler, applyDrift,
 } from '../core';
-import type { Grid, Path, Cell } from '../core';
+import type { Grid, Path, Cell, DriftKind, DriftScheduler } from '../core';
 
 const LETTER_POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -15,14 +15,18 @@ export class Game {
   seed: number;
   tracker = new ScoreTracker();
   path: Path = [];
+  memoryMode = false;
+  scheduler: DriftScheduler;
   private rng: () => number;
+  private reshuffleCount = 0;
 
-  constructor(seed?: number, rows = 5, cols = 5) {
+  constructor(seed?: number, rows = 5, cols = 5, driftIntervalMs = 8000) {
     this.seed = seed ?? Math.floor(Math.random() * 1e9);
     this.rng = mulberry32(this.seed);
     const letters: string[] = [];
     for (let i = 0; i < rows * cols; i++) letters.push(LETTER_POOL[Math.floor(this.rng() * 26)]);
     this.grid = createGrid(rows, cols, letters);
+    this.scheduler = createScheduler(this.seed, driftIntervalMs);
   }
 
   startPath(cell: Cell): void {
@@ -34,7 +38,6 @@ export class Game {
     if (path.length === 0) return;
     const last = path[path.length - 1];
     if (last.row === cell.row && last.col === cell.col) return;
-    // backtrack: tapping previous tile pops
     if (path.length >= 2 && path[path.length - 2].row === cell.row && path[path.length - 2].col === cell.col) {
       path.pop();
       return;
@@ -51,7 +54,21 @@ export class Game {
     return pathLetters(this.grid, this.path).toLowerCase();
   }
 
-  confirmPath(): { valid: boolean; word: string; points: number; reason?: string } {
+  /** Apply the scheduled drift (shift/rotate/retile). Clears the active path. */
+  drift(): DriftKind {
+    const kind = this.scheduler.nextKind();
+    this.grid = this.scheduler.drift(this.grid);
+    this.path = [];
+    return kind;
+  }
+
+  /** Reshuffle letters in place (memory mode). Clears the active path. */
+  reshuffle(): void {
+    this.grid = applyDrift(this.grid, 'retile', this.seed, this.reshuffleCount++);
+    this.path = [];
+  }
+
+  confirmPath(): { valid: boolean; word: string; points: number; reason?: string; drifted?: boolean } {
     const path = this.path;
     this.path = [];
     if (path.length < 2) return { valid: false, word: '', points: 0, reason: 'Too short' };
@@ -59,11 +76,17 @@ export class Game {
     if (!check.valid) return { valid: false, word: '', points: 0, reason: check.reason };
     const word = pathLetters(this.grid, path).toLowerCase();
     const result = this.tracker.submit(word);
-    return { valid: result.valid, word: result.word, points: result.points, reason: result.reason };
+    let drifted = false;
+    if (result.valid && this.memoryMode) {
+      this.reshuffle();
+      drifted = true;
+    }
+    return { valid: result.valid, word: result.word, points: result.points, reason: result.reason, drifted };
   }
 
   reset(): void {
     this.tracker.reset();
     this.path = [];
+    this.reshuffleCount = 0;
   }
 }

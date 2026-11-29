@@ -7,9 +7,15 @@ const statusEl = document.getElementById('status')!;
 const wordEl = document.getElementById('current-word')!;
 const cancelBtn = document.getElementById('cancel-btn')!;
 const restartBtn = document.getElementById('restart-btn')!;
+const memoryBtn = document.getElementById('memory-btn')!;
+const driftBtn = document.getElementById('drift-btn')!;
+const driftTimerEl = document.getElementById('drift-timer')!;
 
-const game = new Game();
+const DRIFT_INTERVAL = 8000;
+const game = new Game(undefined, 5, 5, DRIFT_INTERVAL);
 let dragging = false;
+let driftRemaining = DRIFT_INTERVAL;
+let lastTick = performance.now();
 
 function cellFromEvent(e: PointerEvent): Cell | null {
   const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
@@ -30,8 +36,6 @@ function renderGrid(): void {
     btn.textContent = tile.letter;
     btn.setAttribute('role', 'gridcell');
     if (inPath.has(`${tile.row},${tile.col}`)) btn.classList.add('in-path');
-    const idx = game.path.findIndex(c => c.row === tile.row && c.col === tile.col);
-    if (idx >= 0) btn.dataset.order = String(idx);
     gridEl.appendChild(btn);
   }
 }
@@ -51,20 +55,26 @@ function renderWord(): void {
   wordEl.classList.toggle('empty', !w);
 }
 
+function renderTimer(): void {
+  driftTimerEl.textContent = `Drift in ${Math.ceil(driftRemaining / 1000)}s`;
+}
+
 function setStatus(msg: string, kind: 'info' | 'good' | 'bad' = 'info'): void {
   statusEl.textContent = msg;
   statusEl.className = `status ${kind}`;
 }
 
 function render(): void {
-  renderGrid(); renderHud(); renderWord();
+  renderGrid(); renderHud(); renderWord(); renderTimer();
+  memoryBtn.classList.toggle('active', game.memoryMode);
+  memoryBtn.textContent = game.memoryMode ? 'Memory: ON' : 'Memory: OFF';
 }
 
 function confirm(): void {
   if (game.path.length < 2) { setStatus('Drag through at least 2 tiles', 'info'); return; }
   const r = game.confirmPath();
   if (r.valid) {
-    setStatus(`+${r.points}  ${r.word.toUpperCase()}`, 'good');
+    setStatus(`+${r.points}  ${r.word.toUpperCase()}${r.drifted ? '  (grid reshuffled)' : ''}`, 'good');
   } else {
     setStatus(r.reason ?? 'Not a word', 'bad');
   }
@@ -77,7 +87,23 @@ function cancel(): void {
   render();
 }
 
-// Pointer events: drag across tiles
+function doDrift(): void {
+  const kind = game.drift();
+  driftRemaining = DRIFT_INTERVAL;
+  setStatus(`Grid ${kind}!`, 'info');
+  render();
+}
+
+function tick(): void {
+  const now = performance.now();
+  const dt = now - lastTick;
+  lastTick = now;
+  driftRemaining -= dt;
+  if (driftRemaining <= 0) doDrift();
+  else renderTimer();
+  window.setTimeout(tick, 100);
+}
+
 gridEl.addEventListener('pointerdown', (e) => {
   const cell = cellFromEvent(e as PointerEvent);
   if (!cell) return;
@@ -106,8 +132,18 @@ gridEl.addEventListener('pointercancel', () => {
 cancelBtn.addEventListener('click', cancel);
 restartBtn.addEventListener('click', () => {
   game.reset();
+  driftRemaining = DRIFT_INTERVAL;
   setStatus('New game started', 'info');
   render();
+});
+memoryBtn.addEventListener('click', () => {
+  game.memoryMode = !game.memoryMode;
+  setStatus(game.memoryMode ? 'Memory mode ON — grid reshuffles after each word' : 'Memory mode OFF', 'info');
+  render();
+});
+driftBtn.addEventListener('click', () => {
+  if (game.path.length > 0) { setStatus('Finish or cancel your path first', 'info'); return; }
+  doDrift();
 });
 
 document.addEventListener('keydown', (e) => {
@@ -117,3 +153,5 @@ document.addEventListener('keydown', (e) => {
 
 render();
 setStatus('Drag through adjacent tiles to form a word', 'info');
+lastTick = performance.now();
+window.setTimeout(tick, 100);

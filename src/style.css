@@ -25,3 +25,6 @@ h1 { letter-spacing: 0.08em; margin: 0.5rem 0 0; font-size: 1.8rem; }
 .controls button:hover { background: #22304e; }
 footer { text-align: center; color: #6b7c93; font-size: 0.75rem; padding-top: 1rem; }
 @media (max-width: 420px) { .tile { font-size: 1.1rem; } .hud-value { font-size: 0.9rem; } }
+
+.drift-timer { text-align: center; font-size: 0.8rem; color: #8fa3bd; font-variant-numeric: tabular-nums; }
+.controls button.active { background: #ffd166; color: #1a1206; border-color: #ffd166; }
