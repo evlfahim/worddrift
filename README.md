@@ -1,10 +1,39 @@
 # WordDrift
 
-A browser word puzzle where you connect adjacent letters across a grid that
-periodically drifts (shifts / rotates / re-tiles). Memory and pattern
-recognition — not passive trivia recall — are the core mechanic.
+A browser word puzzle where you connect adjacent letters across a grid that drifts — shifts, rotates and re-tiles over time — turning memory and pattern recognition into the core mechanic instead of passive trivia recall.
 
-## How to run locally
+![WordDrift desktop](docs/screenshots/desktop.png)
+
+![WordDrift mobile](docs/screenshots/mobile.png)
+
+## Why WordDrift?
+
+Most word-search tools are static generators: you find words in a fixed grid and that's it. WordDrift makes the grid itself a moving target, so you have to *remember* where letters are and *read* the pattern, not just scan for a word.
+
+| Tool | Static grid | Dynamic drift | Memory loop | Playable game |
+| --- | --- | --- | --- | --- |
+| pdanis/angular-puzzle | ✅ | ❌ | ❌ | ❌ |
+| cubiq/hexagame | ✅ | ❌ (fixed tiles) | ❌ | ✅ |
+| bunkat/wordfind | ✅ | ❌ | ❌ | ❌ (generator/solver) |
+| joshbduncan/word-search-generator | ✅ | ❌ | ❌ | ❌ (generator only) |
+| nalinbhardwaj/wordlines | ✅ | ❌ | ❌ | ✅ (mobile, NFT-heavy) |
+| phucnm/WordSearchPuzzle-Swift | ✅ | ❌ | ❌ | ✅ (Swift-only) |
+| **WordDrift** | ❌ (drifts) | ✅ | ✅ | ✅ |
+
+## Features
+
+- **Drifting grid** — tiles shift / rotate / re-tile on a timer; the path clears on drift
+- **Connect-letters mechanic** — drag (or arrow keys) through adjacent tiles to form a word
+- **Dictionary-validated words** — 87k-word bundled list, case-insensitive
+- **Combo scoring** — per-letter points + length bonus + streak multiplier (capped at 4x)
+- **Memory mode** — grid freezes and reshuffles after each valid word, forcing pattern recall
+- **Daily seed-based puzzles** — everyone gets the same grid each day (`dailySeed`)
+- **Score, streak, best-word tracking** — persisted in `localStorage`
+- **Leaderboard & game-over flow** — top words, stats, restart
+- **Keyboard + touch input**, responsive layout, no backend required
+- **Dependency-free core** — `src/core/` is a pure TypeScript module with no DOM access
+
+## Install & run
 
 ```bash
 npm install
@@ -13,21 +42,22 @@ npm run dev
 
 Then open the printed local URL (Vite, default `http://localhost:5173`).
 
-## How to build
+## Build
 
 ```bash
 npm run build    # tsc --noEmit + vite build
 npm run preview  # serve the production build locally
 ```
 
-The production bundle is emitted to `dist/` and is fully static — deploy it
-anywhere (GitHub Pages, Netlify, S3, nginx, ...).
+The production bundle is emitted to `dist/` and is fully static — deploy it anywhere (GitHub Pages, Netlify, S3, nginx, ...).
 
-## How to test
+## Tests
 
 ```bash
 npm test         # node --import tsx --test tests/*.test.ts
 ```
+
+41 unit tests cover the core engine: grid/adjacency, drift determinism, validation, scoring, daily seeds, storage and the Game wrapper.
 
 ## How to play
 
@@ -35,10 +65,8 @@ npm test         # node --import tsx --test tests/*.test.ts
 - Release / press Enter to confirm. Valid words score points; streaks multiply.
 - The grid drifts on a timer — the path is cleared on drift.
 - Toggle **Memory mode**: after each valid word the grid reshuffles in place.
-- **End game** shows score, best word, top words and a leaderboard; stats are
-  persisted in `localStorage`.
-- Each day's puzzle is seeded from the date (`dailySeed`), so everyone gets the
-  same grid.
+- **End game** shows score, best word, top words and a leaderboard; stats are persisted in `localStorage`.
+- Each day's puzzle is seeded from the date, so everyone gets the same grid.
 
 ## Project layout
 
@@ -47,7 +75,7 @@ src/core/      dependency-free TypeScript engine (no DOM access)
   types.ts       Cell, Tile, Grid, Path, DriftKind
   grid.ts        grid creation, adjacency, path validation
   drift.ts       seeded RNG, drift kinds, DriftScheduler
-  validate.ts    dictionary validation (bundled word list)
+  validate.ts    dictionary validation (bundled word list, lazy-loaded chunks)
   scoring.ts     streak multiplier + ScoreTracker
   daily.ts       date-seeded daily puzzle generation
   storage.ts     localStorage stats/leaderboard (corrupt-tolerant)
@@ -58,9 +86,7 @@ tests/          node:test unit tests for the core engine
 
 ## Using the core as a plugin
 
-The core in `src/core/` has no DOM dependencies and can be imported into any
-host (Electron app, Figma/web plugin, another game). It is exported as a
-dependency-free TypeScript module.
+The core in `src/core/` has no DOM dependencies and can be imported into any host (Electron app, Figma/web plugin, another game).
 
 ```ts
 import {
@@ -84,7 +110,6 @@ const grid = createGrid(5, 5, dailyLetters(seed, 25));
 const scheduler = createScheduler(seed, 8000);
 const tracker = new ScoreTracker();
 
-// ... user drags a path of cells ...
 const path = [{ row: 0, col: 0 }, { row: 0, col: 1 }, { row: 1, col: 1 }];
 const check = validatePath(grid, path);
 if (check.valid) {
@@ -92,13 +117,11 @@ if (check.valid) {
   const result = tracker.submit(word);          // { word, points, streak, ... }
 }
 
-// On drift timer expiry:
 const kind = scheduler.nextKind();
 const nextGrid = scheduler.drift(grid);         // 'shift' | 'rotate' | 'retile'
 ```
 
-Or use the `Game` class (`src/ui/game.ts`), which wraps the core with path
-management, drift scheduling and memory mode:
+Or use the `Game` class (`src/ui/game.ts`), which wraps the core with path management, drift scheduling and memory mode:
 
 ```ts
 import { Game } from './src/ui/game';
@@ -111,11 +134,7 @@ game.drift();                                   // apply scheduled drift
 game.reshuffle();                               // memory-mode reshuffle
 ```
 
-To wrap as a plugin, supply a render adapter that maps `game.grid` /
-`game.path` to your host's rendering layer and calls `startPath` /
-`extendPath` / `confirmPath` / `cancelPath` / `drift` / `reshuffle` from your
-input handlers. Persistence is host-supplied via the `StorageLike` interface
-(`loadStats` / `saveStats` / `loadLeaderboard` / `saveLeaderboard`).
+To wrap as a plugin, supply a render adapter that maps `game.grid` / `game.path` to your host's rendering layer and calls `startPath` / `extendPath` / `confirmPath` / `cancelPath` / `drift` / `reshuffle` from your input handlers. Persistence is host-supplied via the `StorageLike` interface (`loadStats` / `saveStats` / `loadLeaderboard` / `saveLeaderboard`).
 
 ## License
 
