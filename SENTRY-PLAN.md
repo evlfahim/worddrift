@@ -29,7 +29,7 @@ TypeScript + Vite + vanilla HTML/CSS (no framework), Node's built-in test runner
 Core logic lives in src/core/ as a dependency-free TypeScript module (grid state, drift scheduler, word validation, scoring) with no DOM access; the browser UI is a thin shell over it. To wrap as a plugin, import the core module into any host (e.g. an Electron app, a Figma/web plugin, or another game) and supply a render adapter; expose a small API (new Game(seed), applyDrift(), submitPath(path), state()).
 
 ## Steps
-- [ ] 1. Set up project: npm init, install typescript, vite, and a test runner; add tsconfig and a minimal index.html
+- [x] 1. Set up project: npm init, install typescript, vite, and a test runner; add tsconfig and a minimal index.html
 - [ ] 2. Write core types and grid model (tiles, adjacency, path validation) with unit tests
 - [ ] 3. Implement drift scheduler: timed/seeded re-tile of the grid with tests for determinism
 - [ ] 4. Implement word validation against a bundled word list with unit tests
