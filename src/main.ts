@@ -30,6 +30,7 @@ let lastTick = performance.now();
 let cursor: Cell = { row: 0, col: 0 };
 let leaderboard = loadLeaderboard(typeof localStorage !== 'undefined' ? localStorage : null);
 let gameOver = false;
+let gameFinished = false;
 
 function cellFromEvent(e: PointerEvent): Cell | null {
   const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
@@ -139,10 +140,9 @@ function tick(): void {
   window.setTimeout(tick, 100);
 }
 
-function endGame(): void {
-  if (gameOver) return;
-  gameOver = true;
-  game.cancelPath();
+function finishGame(): void {
+  if (gameFinished) return;
+  gameFinished = true;
   const snap = game.tracker.snapshot();
   Object.assign(stats, mergeGameResult(stats, { score: snap.score, bestStreak: snap.bestStreak, totalWords: snap.totalWords }));
   saveStats(typeof localStorage !== 'undefined' ? localStorage : null, stats);
@@ -151,6 +151,14 @@ function endGame(): void {
     date: dateString(), dailyDate: daily.date,
   });
   saveLeaderboard(typeof localStorage !== 'undefined' ? localStorage : null, leaderboard);
+}
+
+function endGame(): void {
+  if (gameOver) return;
+  gameOver = true;
+  game.cancelPath();
+  finishGame();
+  const snap = game.tracker.snapshot();
   gameoverStatsEl.innerHTML = `
     <div class="gs"><b>${snap.score}</b><span>Score</span></div>
     <div class="gs"><b>${snap.totalWords}</b><span>Words</span></div>
@@ -168,6 +176,7 @@ function endGame(): void {
 function startNewGame(): void {
   game.reset();
   gameOver = false;
+  gameFinished = false;
   driftRemaining = DRIFT_INTERVAL;
   cursor = { row: 0, col: 0 };
   gameoverEl.classList.add('hidden');
@@ -263,11 +272,7 @@ document.addEventListener('keydown', (e) => {
 
 cancelBtn.addEventListener('click', cancel);
 restartBtn.addEventListener('click', () => {
-  if (!gameOver) {
-    const snap = game.tracker.snapshot();
-    Object.assign(stats, mergeGameResult(stats, { score: snap.score, bestStreak: snap.bestStreak, totalWords: snap.totalWords }));
-    saveStats(typeof localStorage !== 'undefined' ? localStorage : null, stats);
-  }
+  if (!gameOver) finishGame();
   startNewGame();
 });
 endBtn.addEventListener('click', endGame);
