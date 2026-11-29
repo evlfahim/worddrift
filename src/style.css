@@ -28,3 +28,6 @@ footer { text-align: center; color: #6b7c93; font-size: 0.75rem; padding-top: 1r
 
 .drift-timer { text-align: center; font-size: 0.8rem; color: #8fa3bd; font-variant-numeric: tabular-nums; }
 .controls button.active { background: #ffd166; color: #1a1206; border-color: #ffd166; }
+.daily-label { text-align:center; color:#8b93a7; font-size:0.8rem; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:0.5rem; }
+.stats-panel { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; color:#8b93a7; font-size:0.8rem; margin-top:0.5rem; }
+.stats-panel b { color:#e6e9f0; }

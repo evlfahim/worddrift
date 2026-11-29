@@ -1,4 +1,5 @@
 import { Game } from './ui/game';
+import { dailyPuzzle, loadStats, saveStats, mergeGameResult } from './core';
 import type { Cell } from './core';
 
 const gridEl = document.getElementById('grid')!;
@@ -10,9 +11,13 @@ const restartBtn = document.getElementById('restart-btn')!;
 const memoryBtn = document.getElementById('memory-btn')!;
 const driftBtn = document.getElementById('drift-btn')!;
 const driftTimerEl = document.getElementById('drift-timer')!;
+const statsEl = document.getElementById('stats-panel')!;
+const dailyEl = document.getElementById('daily-label')!;
 
 const DRIFT_INTERVAL = 8000;
-const game = new Game(undefined, 5, 5, DRIFT_INTERVAL);
+const daily = dailyPuzzle();
+const game = Game.daily(daily.date, 5, 5, DRIFT_INTERVAL);
+const stats = loadStats(typeof localStorage !== 'undefined' ? localStorage : null);
 let dragging = false;
 let driftRemaining = DRIFT_INTERVAL;
 let lastTick = performance.now();
@@ -55,6 +60,11 @@ function renderWord(): void {
   wordEl.classList.toggle('empty', !w);
 }
 
+function renderStats(): void {
+  statsEl.innerHTML = `<span>Best score <b>${stats.bestScore}</b></span><span>Best streak <b>${stats.bestStreak}</b></span><span>Games <b>${stats.gamesPlayed}</b></span><span>Words <b>${stats.totalWords}</b></span>`;
+  dailyEl.textContent = `Daily puzzle · ${daily.date}`;
+}
+
 function renderTimer(): void {
   driftTimerEl.textContent = `Drift in ${Math.ceil(driftRemaining / 1000)}s`;
 }
@@ -65,7 +75,7 @@ function setStatus(msg: string, kind: 'info' | 'good' | 'bad' = 'info'): void {
 }
 
 function render(): void {
-  renderGrid(); renderHud(); renderWord(); renderTimer();
+  renderGrid(); renderHud(); renderWord(); renderTimer(); renderStats();
   memoryBtn.classList.toggle('active', game.memoryMode);
   memoryBtn.textContent = game.memoryMode ? 'Memory: ON' : 'Memory: OFF';
 }
@@ -131,6 +141,9 @@ gridEl.addEventListener('pointercancel', () => {
 
 cancelBtn.addEventListener('click', cancel);
 restartBtn.addEventListener('click', () => {
+  const snap = game.tracker.snapshot();
+  Object.assign(stats, mergeGameResult(stats, { score: snap.score, bestStreak: snap.bestStreak, totalWords: snap.totalWords }));
+  saveStats(typeof localStorage !== 'undefined' ? localStorage : null, stats);
   game.reset();
   driftRemaining = DRIFT_INTERVAL;
   setStatus('New game started', 'info');

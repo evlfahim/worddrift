@@ -1,30 +1,31 @@
 import {
   createGrid, validatePath, pathLetters,
-  ScoreTracker, mulberry32, createScheduler, applyDrift,
+  ScoreTracker, createScheduler, applyDrift,
+  dailyPuzzle, dailyLetters,
 } from '../core';
 import type { Grid, Path, Cell, DriftKind, DriftScheduler } from '../core';
-
-const LETTER_POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export interface GameCallbacks {
   onState?: () => void;
 }
 
 export class Game {
+  static daily(dateStr?: string, rows = 5, cols = 5, driftIntervalMs = 8000): Game {
+    const { seed } = dailyPuzzle(dateStr);
+    return new Game(seed, rows, cols, driftIntervalMs);
+  }
+
   grid: Grid;
   seed: number;
   tracker = new ScoreTracker();
   path: Path = [];
   memoryMode = false;
   scheduler: DriftScheduler;
-  private rng: () => number;
   private reshuffleCount = 0;
 
   constructor(seed?: number, rows = 5, cols = 5, driftIntervalMs = 8000) {
     this.seed = seed ?? Math.floor(Math.random() * 1e9);
-    this.rng = mulberry32(this.seed);
-    const letters: string[] = [];
-    for (let i = 0; i < rows * cols; i++) letters.push(LETTER_POOL[Math.floor(this.rng() * 26)]);
+    const letters = dailyLetters(this.seed, rows * cols);
     this.grid = createGrid(rows, cols, letters);
     this.scheduler = createScheduler(this.seed, driftIntervalMs);
   }
