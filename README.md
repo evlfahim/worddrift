@@ -64,19 +64,20 @@ dependency-free TypeScript module.
 
 ```ts
 import {
-  Game,               // src/ui/game.ts — or use core directly
   createGrid, validatePath, pathLetters,
   createScheduler, applyDrift,
   ScoreTracker, scoreWord,
   dailyPuzzle, dailyLetters,
   loadStats, saveStats,
-} from 'worddrift/core';
+} from './src/core';   // dependency-free core module
+
+import { Game } from './src/ui/game';  // optional Game wrapper (src/ui/game.ts)
 ```
 
 Minimal usage (core only, no UI):
 
 ```ts
-import { createGrid, dailyLetters, validatePath, pathLetters, ScoreTracker, createScheduler } from './src/core';
+import { createGrid, dailyLetters, dailyPuzzle, validatePath, pathLetters, ScoreTracker, createScheduler } from './src/core';
 
 const { seed } = dailyPuzzle();                 // today's puzzle
 const grid = createGrid(5, 5, dailyLetters(seed, 25));
