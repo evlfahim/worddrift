@@ -31,6 +31,7 @@ let cursor: Cell = { row: 0, col: 0 };
 let leaderboard = loadLeaderboard(typeof localStorage !== 'undefined' ? localStorage : null);
 let gameOver = false;
 let gameFinished = false;
+let tickRunning = false;
 
 function cellFromEvent(e: PointerEvent): Cell | null {
   const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
@@ -39,7 +40,13 @@ function cellFromEvent(e: PointerEvent): Cell | null {
   return { row: Number(target.dataset.row), col: Number(target.dataset.col) };
 }
 
+function clampCursor(): void {
+  cursor.row = Math.min(game.grid.rows - 1, Math.max(0, cursor.row));
+  cursor.col = Math.min(game.grid.cols - 1, Math.max(0, cursor.col));
+}
+
 function renderGrid(): void {
+  clampCursor();
   gridEl.style.gridTemplateColumns = `repeat(${game.grid.cols}, 1fr)`;
   gridEl.innerHTML = '';
   const inPath = new Set(game.path.map(c => `${c.row},${c.col}`));
@@ -123,7 +130,7 @@ function doDrift(): void {
   if (gameOver) return;
   const kind = game.drift();
   driftRemaining = DRIFT_INTERVAL;
-  cursor = { row: 0, col: 0 };
+  clampCursor();
   setStatus(`Grid ${kind}!`, 'info');
   render();
 }
@@ -132,11 +139,10 @@ function tick(): void {
   const now = performance.now();
   const dt = now - lastTick;
   lastTick = now;
-  if (!gameOver) {
-    driftRemaining -= dt;
-    if (driftRemaining <= 0) doDrift();
-    else renderTimer();
-  }
+  if (gameOver) { tickRunning = false; return; } // drift timer stopped on game over
+  driftRemaining -= dt;
+  if (driftRemaining <= 0) doDrift();
+  else renderTimer();
   window.setTimeout(tick, 100);
 }
 
@@ -182,6 +188,11 @@ function startNewGame(): void {
   gameoverEl.classList.add('hidden');
   setStatus('New game started', 'info');
   render();
+  if (!tickRunning) {
+    tickRunning = true;
+    lastTick = performance.now();
+    window.setTimeout(tick, 100);
+  }
 }
 
 // ---- Pointer (mouse + touch) ----
@@ -289,5 +300,6 @@ driftBtn.addEventListener('click', () => {
 
 render();
 setStatus('Drag, or use arrow keys + Enter, to form a word', 'info');
+tickRunning = true;
 lastTick = performance.now();
 window.setTimeout(tick, 100);

@@ -43,5 +43,5 @@ Core logic lives in src/core/ as a dependency-free TypeScript module (grid state
 - [x] 12. Write README: how to run locally, how to build, how to use the core as a plugin
 - [x] 13. Fix README plugin example to import Game from src/ui/game.ts (or export Game from core) and verify the documented import path actually resolves.
 - [x] 14. Make Restart and End game consistent: both add a leaderboard entry and merge stats exactly once (guard against double-merge).
-- [ ] 15. Stop the drift timer on game over and clamp the cursor to grid bounds on render/drift for non-square grids.
+- [x] 15. Stop the drift timer on game over and clamp the cursor to grid bounds on render/drift for non-square grids.
 - [ ] 16. Split or lazy-load the word list to address the 821 kB bundle warning.
