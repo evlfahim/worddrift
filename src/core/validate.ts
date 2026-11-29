@@ -1,7 +1,9 @@
-import { WORD_LIST } from './wordlist';
 import { pathLetters, validatePath } from './grid';
 import type { Grid, Path } from './types';
 
+// Lazy-load the bundled dictionary so the main bundle stays small.
+// The dynamic import makes Vite emit the word list as a separate chunk.
+const { WORD_LIST } = await import('./wordlist');
 const WORD_SET = new Set(WORD_LIST);
 
 export function isWord(word: string): boolean {
